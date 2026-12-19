@@ -52,12 +52,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 /* 自分の声の線: 白い線に濃い縁取り。どの背景色でも見えるように */
 #lane .vo{stroke:#fff;stroke-width:4}#lane .vo2{stroke:rgb(20 6 5/.9);stroke-width:8}#lane #vd{fill:#fff;stroke:rgb(20 6 5/.9);stroke-width:3}
 #revive{background:var(--mark);color:#2a0b0a;min-height:56px}#ring{margin-top:10px}
-#fb{font-size:14px;min-height:21px}#five{background:var(--btn);color:var(--btnink)}
+/* ひとことの行は、いつも1行ぶん空けておく。文が変わっても、下のボタンを動かさないため */
+#stage #fb{grid-column:1/-1;max-width:none;font-size:13px;line-height:18px;height:18px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#stage #fb.long{height:auto;white-space:normal}
+#five{position:relative;align-self:center;flex:none;min-height:36px;padding:4px 14px;font-size:14px;background:var(--btn);color:var(--btnink)}#five::after{content:'';position:absolute;inset:-6px}
 #sum{display:grid;gap:8px}.gw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:baseline;border-radius:14px;padding:11px 12px;background:var(--btn);color:var(--btnink)}
 .gw b{font-size:14px;padding:0 8px;border-radius:8px;background:var(--mark);color:#2a0b0a}.gw strong{font-weight:800;font-size:17px;line-height:1.4}.gw span{grid-column:2;font-size:14px;line-height:1.5}
-#microw{display:flex;align-items:center;gap:10px;min-height:44px}
-#mic{flex:none;min-height:44px;font-size:14px}#mic[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
-#me{font-size:16px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums}#me.hint{font-size:13px;font-weight:500}
+#microw{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;column-gap:12px;margin:-4px 0 -6px}
+#mic{min-width:126px;min-height:44px;font-size:14px}#mic[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+#me{font-size:15px;font-weight:800;line-height:1.35;text-align:right;white-space:pre}#me::first-line{font-size:13px;font-weight:500}
 #keys{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}#keys button{font-size:14px;padding:6px 4px;line-height:1.25}
 #clock{flex:none;font-size:clamp(36px,10vw,68px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .go{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px}.go button{min-height:60px}
@@ -69,19 +71,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 <section id="stage" aria-label="練習">
   <div class="top"><h1>高音ボイトレ</h1><span id="left" hidden></span><button id="reset" hidden>最初から</button></div>
   <fieldset id="f-len" class="seg" aria-label="練習の長さ"></fieldset>
-  <div class="head"><h2 id="name" aria-live="polite">首と肩をほぐす</h2><div id="clock" role="timer">2:00</div></div>
+  <div class="head"><h2 id="name" aria-live="polite">首と肩をほぐす</h2></div>
   <p id="how">肩を上げてストンと落とす。首は左右にゆっくり倒す。</p>
   <p id="aim"><b>意識</b><span id="aimT">首と肩の重さが抜けていく感じ。</span></p>
   <p id="mind"><b>注意</b><span id="mindT">反動をつけない。呼吸を止めない。</span></p>
   <div id="sum" hidden></div>
   <div>
-    <div class="read"><span id="phase"></span><span id="beats" hidden><i></i><i></i></span><span id="key"></span></div>
+    <div class="read"><span id="phase"></span><span id="beats" hidden><i></i><i></i></span><span id="key"></span><button id="five" hidden>5回測る</button></div>
     <div id="lane"><svg aria-hidden="true"></svg></div>
   </div>
-  <div id="microw"><button id="mic" aria-pressed="false">マイクを使う</button><span id="me"></span></div>
+  <div id="microw"><button id="mic" aria-pressed="false">マイクを使う</button><div id="clock" role="timer">2:00</div><span id="me"></span><p id="fb" aria-live="polite"></p></div>
   <button id="revive" hidden>音が止まっています。押すと戻ります</button>
-  <p id="fb" aria-live="polite" hidden></p>
-  <button id="five" hidden>同じフレーズを5回測る</button>
   <div id="keys" hidden><button id="down">半音<br>下げる</button><button id="turn">苦しい<br>ここで折り返す</button><button id="up">半音<br>上げる</button></div>
   <div class="go"><button id="prev">前へ</button><button id="play">スタート</button><button id="next">次へ</button></div>
   <div id="track" aria-hidden="true"></div>
@@ -103,17 +103,21 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#week div{display:grid;place-content:center;justify-items:center;border-radius:12px;min-height:72px;font-size:13px;line-height:1.35;background:var(--line)}#week b{font-size:17px}#week .a{background:var(--voice)}#week .b{background:var(--rest)}
 </style>
 <section id="side">
-  <div id="rep"><h2>今日の分析</h2><div id="repB"></div></div>
   <div class="set">
     <h2>自分に合わせる</h2>
     <fieldset><legend>いちばんの悩み</legend><div id="f-care" class="seg"></div><p id="careNote" class="note"></p></fieldset>
     <fieldset><legend>声の高さ</legend><div id="f-voice" class="seg"></div></fieldset>
-    <fieldset><legend>歌い出しの助け</legend><div id="f-cue" class="seg"></div><p class="note">「あり」にすると、「タンタン」の間に、歌い出す音を小さく鳴らします。</p></fieldset>
-    <fieldset><legend>サイレンの形</legend><div id="f-dn" class="seg"></div><p class="note">「下りだけ」は、裏声から地声へ戻る所だけを練習します。</p></fieldset>
+
     <fieldset><legend>ガイド音</legend><div id="f-vol" class="seg"></div><p class="note">「なし」でも、声を出す前の「タンタン」と、練習が切り替わる合図は鳴ります。iPhoneで鳴らないときは、マナーモードを解除してください。</p><button id="ring">試しに鳴らす</button><p class="note">音が出なくなったときも、これを押すと音の仕組みを作り直します。マイクを使っている間は、iPhoneの仕組みで音が小さくなります。音が鳴っている間に、本体の音量ボタンで上げてください。</p></fieldset>
   </div>
   <div><h2>メニュー</h2><ol id="list"></ol><p class="note">押すと、その練習から始められます。</p></div>
   <div><h2>1週間の組み方</h2><div id="week"></div><p class="note">曜日は一例です。最初の2週間は、60分の日を30分に置き換えてください。翌朝に声がガラついていたら、次の練習は短くします。週1回、同じフレーズを録音すると変化が分かります。</p></div>
+  <div id="rep"><h2>今日の分析</h2><div id="repB"></div></div>
+  <div class="set">
+    <h2>練習の助け</h2>
+    <fieldset><legend>歌い出しの助け</legend><div id="f-cue" class="seg"></div><p class="note">「あり」にすると、「タンタン」の間に、歌い出す音を小さく鳴らします。</p></fieldset>
+    <fieldset><legend>サイレンの形</legend><div id="f-dn" class="seg"></div><p class="note">「下りだけ」は、裏声から地声へ戻る所だけを練習します。</p></fieldset>
+  </div>
 </section>
 </main>
 
@@ -321,12 +325,13 @@ function live(){ // 直近0.15秒の声の高さ（中央値）。声が出て�
   for(let k=V.length-1;k>=0&&t-V[k].t<.15;k--)if(V[k].m===V[k].m)a.push(V[k].m);
   return a.length>=3&&ac.currentTime-t<.3?mid(a):null;
 }
+let micT=''; // マイクが使えないときなどの説明
 const nm=m=>{const n=Math.round(m);return`${NOTE[n%12]}（${EN[n%12]}${Math.floor(n/12)-1}）`};
 function micUI(){
-  const b=$('mic'),me=$('me');
+  const b=$('mic');
   b.textContent=mic.on?'マイクを止める':mic.state==='wait'?'準備中…':'マイクを使う';
-  b.disabled=mic.state==='wait';b.setAttribute('aria-pressed',mic.on);me.className=mic.on?'':'hint';
-  if(!mic.on)me.textContent={off:'有線イヤホンをつけてから押すと、自分の声の高さが線で出ます。',wait:'マイクを準備しています。許可を聞かれたら「許可」を選んでください。',tap:'音が止まっています。もう一度「マイクを使う」を押してください。',denied:'マイクが許可されませんでした。ページを開き直すと、もう一度選べます。タイマーはこのまま使えます。',insecure:'このページではマイクを使えません（https のページでだけ使えます）。タイマーはこのまま使えます。',error:'マイクを使えませんでした。タイマーはこのまま使えます。'}[mic.state];
+  b.disabled=mic.state==='wait';b.setAttribute('aria-pressed',mic.on);
+  micT=mic.on?'':{off:'',wait:'許可を聞かれたら「許可」を選んでください。',tap:'音が止まっています。もう一度押してください。',denied:'マイクが許可されませんでした。ページを開き直すと、もう一度選べます。タイマーはこのまま使えます。',insecure:'このページではマイクを使えません（https のページでだけ使えます）。タイマーはこのまま使えます。',error:'マイクを使えませんでした。タイマーはこのまま使えます。'}[mic.state];paint();
 }
 
 /* 1回分の流れ: 聴く → タンタン → 声を出す → すぐ次のお手本 */
@@ -350,10 +355,10 @@ const sg=x=>(Math.abs(x)<.05?'±':x<0?'−':'+')+Math.abs(x).toFixed(1)+'半音'
 function score(){
   if(!mic.on||mode!=='guide'||cycAt===null||ct<D*2+GAP||typeof Analyze==='undefined')return;
   const id=list[i].id,c0=cycAt+mic.lat,x=Analyze.rep(V,{p:cur().p,root,c0,s0:c0+D+GAP,id}),t=[];
-  if(x.skip){fbT={quiet:'声が小さいか、聞こえませんでした。この回は数えていません。',leak:'お手本の間にも、同じ音がマイクに入っています。イヤホンをつけて、お手本は声を出さずに聴いてください。'}[x.skip]||'';return}
+  if(x.skip){fbT={quiet:'声が聞こえず、この回は数えていません。',leak:'お手本は歌わず、イヤホンで聴いてください。'}[x.skip]||'';return}
   rec.reps.push({id,...x});
-  if(x.on!==null)t.push(`歌い出し：${x.on<=-.5?'低め':x.on>=.5?'高め':'ほぼ合っている'}（${sg(x.on)}）`);
   if(x.down)t.push('下り：'+(x.down.smooth?'なめらか':[x.down.jump&&`${nm(x.down.jump.at)}で${x.down.jump.size.toFixed(1)}半音飛んだ`,x.down.gap&&`${x.down.gap.sec.toFixed(2)}秒途切れた`].filter(Boolean).join('、')));
+  else if(x.on!==null)t.push(`歌い出し：${x.on<=-.5?'低め':x.on>=.5?'高め':'ほぼ合っている'}（${sg(x.on)}）`);
   fbT=t.join('　');report();
 }
 function report(){
@@ -361,8 +366,8 @@ function report(){
   const r=Analyze.summary(rec,nm,id=>S[id].n,{cue:cfg.cue==='1',dn:cfg.dn==='1'}),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const card=(h,x,w)=>x?`<div class="gw"><b>${h}</b><strong>${esc(x[w])}</strong><span>${esc(x.num)}。${w==='weak'?'<br>'+esc(x.next):''}</span></div>`:'';
   const top=card(r.fair?'比べると良い所':'得意',r.good,'good')+card(r.mild?'次の課題':'苦手',r.weak,'weak');
-  $('sum').innerHTML=top;$('sum').hidden=!done||!top;
-  $('repB').innerHTML=(r.rows.length?top+(top?'':'<p class="note">得意と苦手は、同じ練習を5回ほど歌うと出ます。</p>')+`<dl>${r.rows.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${[].concat(b).map(x=>`<div>${esc(x)}</div>`).join('')}</dd>`).join('')}</dl><p class="note">数字は目安です。スマホとの距離や、まわりの音でも変わります。喉の状態や声の良し悪しは判定していません。「半音」は、ピアノのとなり合う鍵盤の差です。</p>`:'<p class="note">マイクを使って練習すると、得意なことと苦手なことが、ここに出ます。</p>')+'<p class="note">この結果は、ページを閉じると消えます。</p>';
+  $('sum').innerHTML=top&&top+'<button id="more">くわしく見る</button>';$('sum').hidden=!done||!top;
+  $('repB').innerHTML=(r.rows.length?top+(top?'':'<p class="note">得意と苦手は、同じ練習を5回ほど歌うと出ます。</p>')+`<dl>${r.rows.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${[].concat(b).map(x=>`<div>${esc(x)}</div>`).join('')}</dd>`).join('')}</dl><p class="note">数字は目安です。スマホとの距離や、まわりの音でも変わります。喉の状態や声の良し悪しは判定していません。「半音」は、ピアノのとなり合う鍵盤の差です。</p>`:'<p class="note">マイクを使って練習すると、得意なことと苦手なことが、ここに出ます。</p>')+'<p class="note">お手本と一緒に歌った回と、声が聞こえなかった回は数えません。この結果は、ページを閉じると消えます。</p>';
 }
 
 /* 同じフレーズを5回: 歌う → 同じ長さ休む、をくり返し、1回目と比べる */
@@ -371,10 +376,13 @@ function cue5(){
   if(!bus)hush();const a=ac.currentTime+1.2;
   Object.assign(five,{st:'sing',a:ac,buf:[],from:a+GAP,hot:false});tan(a);tan(a+B);
 }
-function go5(){five={takes:[],label:'まもなく'};fbT='1フレーズを歌って、止まってください。自動で次へ進みます。苦しければ、いつでもやめられます。';if(run){hush();cue5()}else go();paint()}
+function go5(){five={takes:[],label:'まもなく'};fbT='1フレーズ歌って止まると、自動で次へ進みます。';if(run){hush();cue5()}else go();paint()}
 function end5(){
   const T=five.takes;five=null;hush();
-  if(T.length>1){rec.five=Analyze.takes(T);report();fbT='測り終わりました。結果は「今日の分析」に出ています。'}else fbT='2回以上歌うと、変化を比べられます。';
+  if(T.length>1){
+    rec.five=Analyze.takes(T);report();const z=rec.five[T.length-1];
+    fbT=z.fit>2?'メロディーが違い、比べられませんでした。':`${T.length}回目の変化：高い所${sg(z.high)}、音量${sg(z.db).replace('半音','dB')}`;
+  }else fbT='2回以上歌うと、変化を比べられます。';
   paint();
 }
 function tick5(){
@@ -447,10 +455,10 @@ function paint(){
   put($('phase'),l);put($('clock'),done?'0:00':fmt(q-el));
   $('cr')?.setAttribute('width',f>=1?9999:f?X0+f*w:0);
   const ph=$('ph');if(ph){ph.setAttribute('x1',px);ph.setAttribute('x2',px)}
-  $('five').hidden=!(mode==='song'&&(mic.on||five)&&!done)||typeof Analyze==='undefined';put($('five'),five?'ここでやめる':`同じフレーズを${TAKES}回測る`);
-  const fb=mode==='song'&&!five&&!fbT&&!done?(mic.on?'曲の同じ所を5回歌って、1回目との違いを測れます。':'マイクを使うと、同じフレーズを5回歌ったときの変化を測れます。'):fbT;
-  $('fb').hidden=done||!fb&&!(mic.on&&mode==='guide');put($('fb'),fb);
-  voice(px);if(mic.on){const L=live();put($('me'),L===null?'いまの声 ―':'いまの声 '+nm(L))}
+  $('five').hidden=!(mode==='song'&&(mic.on||five)&&!done)||typeof Analyze==='undefined';put($('five'),five?'やめる':`${TAKES}回測る`);
+  put($('fb'),mic.on?fbT||(mode==='song'?'同じ所を5回歌うと、1回目との違いを測れます。':''):micT||(mode==='song'?'マイクを使うと、5回歌ったときの変化を測れます。':'有線イヤホンをつけて押すと、声の高さが線で出ます。'));
+  $('fb').hidden=done&&!micT;$('fb').className=micT?'long':'';
+  voice(px);const L=mic.on?live():null;put($('me'),mic.on?'いまの声\n'+(L===null?'―':nm(L)):'');
   put($('key'),mode==='guide'&&!done?`始まりの音 ${NOTE[root%12]}（${EN[root%12]}${Math.floor(root/12)-1}）`:'');
   put($('left'),'残り '+fmt(list.slice(i).reduce((a,v)=>a+v.s,0)-Math.min(el,q)));
   [...$('track').children].forEach((c,n)=>c.firstChild.style.width=(done||n<i?100:n>i?0:Math.min(1,el/q)*100)+'%');
@@ -529,6 +537,7 @@ $('down').onclick=()=>shift(-1);$('up').onclick=()=>shift(1);
 $('turn').onclick=()=>{hi=Math.max(lo,root-1);root=hi;dir=-1;cycle(run?1.5:0)};
 $('list').onclick=e=>{const b=e.target.closest('button');if(b){jump(+b.dataset.n);if(!run)go();$('stage').scrollIntoView({block:'start'})}};
 $('mic').onclick=()=>{if(mic.on){micStop();keepMic(false);micUI();draw()}else if(mic.state==='tap')revive();else micStart()};
+$('sum').onclick=e=>{if(e.target.id==='more')$('rep').scrollIntoView({block:'start'})};
 $('revive').onclick=revive;$('five').onclick=()=>five?end5():go5();
 $('ring').onclick=()=>{revive();if(!run&&ac){level.value=cfg.vol==='1'?.575:1.15;[60,64,67,72].forEach((m,x)=>tone(hz(m),ac.currentTime+.1+x*B,B,.42,false,lead))}}; // 音が出ないときの直し方も兼ねる
 $('hurt').onclick=()=>{if(run)pause();$('stop').showModal()};
