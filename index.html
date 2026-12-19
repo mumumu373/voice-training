@@ -51,6 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #lane line{stroke:currentColor;opacity:.28}#lane #ph{opacity:1;stroke-width:3}#lane text{fill:currentColor;font-size:13px;font-weight:800}
 /* 自分の声の線: 白い線に濃い縁取り。どの背景色でも見えるように */
 #lane .vo{stroke:#fff;stroke-width:4}#lane .vo2{stroke:rgb(20 6 5/.9);stroke-width:8}#lane #vd{fill:#fff;stroke:rgb(20 6 5/.9);stroke-width:3}
+#revive{background:var(--mark);color:#2a0b0a;min-height:56px}#ring{margin-top:10px}
 #microw{display:flex;align-items:center;gap:10px;min-height:44px}
 #mic{flex:none;min-height:44px;font-size:14px}#mic[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
 #me{font-size:16px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums}#me.hint{font-size:13px;font-weight:500}
@@ -74,6 +75,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
     <div id="lane"><svg aria-hidden="true"></svg></div>
   </div>
   <div id="microw"><button id="mic" aria-pressed="false">マイクを使う</button><span id="me"></span></div>
+  <button id="revive" hidden>音が止まっています。押すと戻ります</button>
   <div id="keys" hidden><button id="down">半音<br>下げる</button><button id="turn">苦しい<br>ここで折り返す</button><button id="up">半音<br>上げる</button></div>
   <div class="go"><button id="prev">前へ</button><button id="play">スタート</button><button id="next">次へ</button></div>
   <div id="track" aria-hidden="true"></div>
@@ -98,7 +100,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
     <h2>自分に合わせる</h2>
     <fieldset><legend>いちばんの悩み</legend><div id="f-care" class="seg"></div><p id="careNote" class="note"></p></fieldset>
     <fieldset><legend>声の高さ</legend><div id="f-voice" class="seg"></div></fieldset>
-    <fieldset><legend>ガイド音</legend><div id="f-vol" class="seg"></div><p class="note">「なし」でも、声を出す前の「タンタン」と、練習が切り替わる合図は鳴ります。iPhoneで鳴らないときは、マナーモードを解除してください。</p></fieldset>
+    <fieldset><legend>ガイド音</legend><div id="f-vol" class="seg"></div><p class="note">「なし」でも、声を出す前の「タンタン」と、練習が切り替わる合図は鳴ります。iPhoneで鳴らないときは、マナーモードを解除してください。</p><button id="ring">試しに鳴らす</button><p class="note">音が出なくなったときも、これを押すと音の仕組みを作り直します。マイクを使っている間は、iPhoneの仕組みで音が小さくなります。音が鳴っている間に、本体の音量ボタンで上げてください。</p></fieldset>
   </div>
   <div><h2>メニュー</h2><ol id="list"></ol><p class="note">押すと、その練習から始められます。</p></div>
   <div><h2>1週間の組み方</h2><div id="week"></div><p class="note">曜日は一例です。最初の2週間は、60分の日を30分に置き換えてください。翌朝に声がガラついていたら、次の練習は短くします。週1回、同じフレーズを録音すると変化が分かります。</p></div>
@@ -147,20 +149,29 @@ function build(){
 }
 
 /* 音 */
-let ac,out,bus,nodes=[];
+let ac,out,lead,level,master,bus,clk,nodes=[]; // lead: お手本とガイド音の入口, out: タンタンと合図の入口
 function audio(){
   // iPhoneでは 'playback' のままだとマイクと両立しないので、マイクを使うときは録音もできる種類にする
-  try{if(navigator.audioSession)navigator.audioSession.type=mic.on||mic.state==='wait'?'play-and-record':'playback'}catch{}
+  try{if(navigator.audioSession)navigator.audioSession.type=mic.on||mic.stream||mic.state==='wait'?'play-and-record':'playback'}catch{}
   const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
   if(!ac){ac=new A();room()}
-  if(ac.state!=='running')ac.resume().catch(()=>{});
+  if(ac.state!=='running')ac.resume().catch(()=>{}); // iPhoneでは返事が来ないことがあるので、終わるのを待たない
 }
-function room(){ // 高い雑味を落とし、短い残響を薄く足す
-  out=ac.createBiquadFilter();out.type='lowpass';out.frequency.value=2600;out.Q.value=.5;out.connect(ac.destination);
-  const r=ac.createConvolver(),w=ac.createGain(),n=Math.floor(ac.sampleRate*1.3),b=ac.createBuffer(2,n,ac.sampleRate);
+function room(){
+  const n=Math.floor(ac.sampleRate*1.3),b=ac.createBuffer(2,n,ac.sampleRate);
   for(let c=0;c<2;c++){const x=b.getChannelData(c);let y=0;for(let k=0;k<n;k++){y+=.22*(Math.random()*2-1-y);x[k]=y*(1-k/n)**3.2}}
-  r.buffer=b;w.gain.value=.2;out.connect(r);r.connect(w);w.connect(ac.destination);
+  master=ac.createWaveShaper();master.curve=Float32Array.from({length:4097},(_,k)=>{const x=k/2048-1,a=Math.abs(x);return a<.8?x:Math.sign(x)*(.8+.18*Math.tanh((a-.8)/.18))}); // 音が重なったときの音割れを防ぐ
+  master.connect(ac.destination);
+  // 高い雑味を落とし、短い残響を薄く足す。iPhoneはマイクを使うと音を小さくするので、音の減りをならして大きく聞かせる
+  const strip=(up,lv)=>{
+    const i=ac.createBiquadFilter(),r=ac.createConvolver(),w=ac.createGain(),g=ac.createGain(),c=ac.createDynamicsCompressor(),o=ac.createGain();
+    i.type='lowpass';i.frequency.value=2600;i.Q.value=.5;r.buffer=b;w.gain.value=.2;g.gain.value=up;o.gain.value=lv;
+    c.threshold.value=-14;c.knee.value=6;c.ratio.value=20;c.attack.value=.004;c.release.value=.25;
+    i.connect(g);i.connect(r);r.connect(w);w.connect(g);g.connect(c);c.connect(o);o.connect(master);return[i,o.gain];
+  };
+  [lead,level]=strip(UP,1.15);[out]=strip(UP,1.2);
 }
+const UP=5;
 const hz=m=>440*2**((m-69)/12);
 // 澄んだ正弦波を重ねる。hold=false: ピアノ風に減衰, hold=true: 笛のように伸びる
 function tone(f,at,d,v,hold=false,to=bus){
@@ -186,56 +197,98 @@ function play(p,at,v){
 }
 function hush(){
   if(!ac)return;const t=ac.currentTime;
-  if(bus){bus.gain.setTargetAtTime(0,t,.03);for(const o of nodes)try{o.stop(t+.25)}catch{}}
-  nodes=[];bus=ac.createGain();bus.connect(out);
+  for(const b of[bus,clk])if(b)b.gain.setTargetAtTime(0,t,.03);
+  for(const o of nodes)try{o.stop(t+.25)}catch{}
+  nodes=[];bus=ac.createGain();bus.connect(lead);clk=ac.createGain();clk.connect(out);
 }
 function tan(at){ // 「タン」: 木片をたたいたような短い音
   for(const[f,v,q]of[[920,.42,.035],[1840,.12,.018]]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;
-    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(v,at+.003);g.gain.setTargetAtTime(0,at+.003,q);o.connect(g);g.connect(bus);o.start(at);o.stop(at+.3);nodes.push(o)}
+    g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(v,at+.003);g.gain.setTargetAtTime(0,at+.003,q);o.connect(g);g.connect(clk);o.start(at);o.stop(at+.3);nodes.push(o)}
 }
 function chime(a){if(ac)a.forEach((m,x)=>tone(hz(m),ac.currentTime+.05+x*.2,.5,.26,false,out))}
 
 /* マイク: 自分の声の高さを測る。音は端末の中で計算するだけで、どこにも送らない */
 const TEST=new URLSearchParams(location.search).get('test'); // 動作確認用: ?test=440 で440Hzの音、?test=guide でガイド音そのものを入れる
-const mic={on:false,state:'off',stream:null,src:null,node:null,sink:null,osc:null,lat:0,ready:false};
-let V=[],hist=[],noise=.003,cycAt=null,laneY=null; // V: 約10ミリ秒ごとの {t:時刻, m:高さ(MIDI番号, 声がなければNaN), r:音量}
+const mic={id:0,on:false,state:'off',stream:null,src:null,node:null,sink:null,osc:null,lat:0,ready:null};
+let V=[],hist=[],noise=.003,cycAt=null,laneY=null,stale=false; // V: 約10ミリ秒ごとの {t:時刻, m:高さ(MIDI番号, 声がなければNaN), r:音量}
 const wantMic=()=>{try{return localStorage.getItem('voice-mic')==='1'}catch{return false}};
 const keepMic=v=>{try{localStorage.setItem('voice-mic',v?'1':'0')}catch{}};
 const mid=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+
+/* 音の復帰: iPhone（とくにホーム画面から開いたとき）は、マイクの許可や画面の切り替えのあと、
+   音の仕組みが止まったまま、再開の命令に返事をしないことがある。待ち続けず、作り直して戻す */
+const moving=ms=>new Promise(done=>{ // 音の時計が本当に進んでいるか
+  const a=ac,t=a?a.currentTime:0,end=performance.now()+ms;
+  (function look(){if(!a||a!==ac)done(false);else if(a.state==='running'&&a.currentTime>t)done(true);else if(performance.now()>end)done(false);else setTimeout(look,40)})();
+});
+const within=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('slow')),ms))]);
+function remake(){
+  const old=ac;unwire();ac=bus=clk=null;nodes=[];cycAt=null;stale=false;
+  if(old)old.close().catch(()=>{});
+  audio();if(run&&(mode==='guide'||mode==='edge'))cycle(Math.max(1.5,-ct));
+}
+async function revive(){ // 画面が押されたときに呼ぶ。押した瞬間なら、iPhoneでも音を始められる
+  if(!mic.on&&!mic.stream)return remake();
+  const id=++mic.id;mic.state='wait';remake();micUI();draw();
+  try{if(await moving(1500))await wire(id);else if(id===mic.id)mic.state='tap'}
+  catch{if(id===mic.id){micStop();mic.state='error';micUI();draw()}return}
+  if(id===mic.id){micUI();draw()}
+}
+let seenT=-1,seenAt=0;
+function watch(){ // 練習中に音が止まったままなら、押して戻せるボタンを出す
+  const n=performance.now(),t=ac?ac.currentTime:0;
+  if(!run||!ac||document.hidden||ac.state==='running'&&t!==seenT){seenT=t;seenAt=n}
+  $('revive').hidden=!(run&&n-seenAt>1500)&&mic.state!=='tap';
+}
+
 async function micStart(){
   if(mic.on||mic.state==='wait')return;
-  mic.state='wait';micUI();audio();
+  const id=++mic.id;mic.state='wait';micUI();audio();
   try{
-    if(!ac||!ac.audioWorklet||!window.AudioWorkletNode)throw Error('old');
-    if(!mic.ready){await ac.audioWorklet.addModule('pitch.js');mic.ready=true}
-    if(TEST==='guide')mic.src=out;
-    else if(TEST){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=+TEST||440;g.gain.value=.2;o.connect(g);o.start();mic.osc=o;mic.src=g}
-    else{
+    if(!ac)throw Error('old');
+    if(!TEST){
       if(!navigator.mediaDevices?.getUserMedia)throw Error('insecure');
       // 音量の自動調整や雑音消しは切る。声の大きさや息の成分が変わり、分析がずれるため
-      mic.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
-      mic.src=ac.createMediaStreamSource(mic.stream);
-      mic.stream.getAudioTracks().forEach(t=>t.onended=()=>{if(mic.on){micStop();micUI();draw()}});
+      const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+      if(id!==mic.id)return s.getTracks().forEach(t=>t.stop());
+      mic.stream=s;s.getAudioTracks().forEach(t=>t.onended=()=>{if(mic.stream===s){micStop();micUI();draw()}});
     }
-    if(ac.state!=='running')await ac.resume().catch(()=>{});
-    mic.node=new AudioWorkletNode(ac,'pitch',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'});
-    mic.sink=ac.createGain();mic.sink.gain.value=0; // 測るだけで、自分の声はイヤホンに返さない
-    mic.src.connect(mic.node);mic.node.connect(mic.sink);mic.sink.connect(ac.destination);
-    mic.node.port.onmessage=e=>hear(e.data);
-    mic.lat=TEST?0:(ac.outputLatency||0)+(ac.baseLatency||0)+.015; // 音の遅れの仮の値。歌い出しを採点する前に実機で測り直す
-    V=[];hist=[];noise=.003;mic.on=true;mic.state='on';keepMic(true);
+    audio();
+    if(!await moving(900)){if(id!==mic.id)return;remake()} // マイクが動いていれば、押されていなくても作り直せる
+    if(await moving(1500))await wire(id);else if(id===mic.id)mic.state='tap';
   }catch(e){
+    if(id!==mic.id)return;
     const s=e&&e.name==='NotAllowedError'?'denied':e&&e.message==='insecure'?'insecure':'error';
-    micStop();mic.state=s;
+    micStop();mic.state=s;audio();micUI();draw();return;
   }
-  audio();micUI();draw();
+  if(id===mic.id){audio();micUI();draw()}
 }
-function micStop(){
+async function wire(id){ // 入力を、高さを測る部品につなぐ
+  const a=ac;
+  if(!a.audioWorklet||!window.AudioWorkletNode)throw Error('old');
+  if(mic.ready!==a)await within(a.audioWorklet.addModule('pitch.js'),6000);
+  if(id!==mic.id||a!==ac)return;
+  mic.ready=a;
+  if(TEST==='guide')mic.src=master;
+  else if(TEST){const o=a.createOscillator(),g=a.createGain();o.frequency.value=+TEST||440;g.gain.value=.2;o.connect(g);o.start();mic.osc=o;mic.src=g}
+  else mic.src=a.createMediaStreamSource(mic.stream);
+  mic.node=new AudioWorkletNode(a,'pitch',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit'});
+  mic.sink=a.createGain();mic.sink.gain.value=0; // 測るだけで、自分の声はイヤホンに返さない
+  mic.src.connect(mic.node);mic.node.connect(mic.sink);mic.sink.connect(a.destination);
+  mic.node.port.onmessage=e=>hear(e.data);
+  mic.lat=TEST?0:(a.outputLatency||0)+(a.baseLatency||0)+.015; // 音の遅れの仮の値。歌い出しを採点する前に実機で測り直す
+  V=[];hist=[];noise=.003;mic.on=true;mic.state='on';keepMic(true);
+}
+function unwire(){
   try{if(mic.src&&mic.node)mic.src.disconnect(mic.node)}catch{}
   try{if(mic.node){mic.node.port.onmessage=null;mic.node.disconnect()}if(mic.sink)mic.sink.disconnect()}catch{}
   try{if(mic.osc)mic.osc.stop()}catch{}
+  Object.assign(mic,{on:false,src:null,node:null,sink:null,osc:null});V=[];
+}
+function micStop(){
+  mic.id++;unwire();
   if(mic.stream)mic.stream.getTracks().forEach(t=>{t.onended=null;t.stop()});
-  Object.assign(mic,{on:false,state:'off',stream:null,src:null,node:null,sink:null,osc:null});V=[];
+  mic.stream=null;mic.state='off';
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 }
 function hear(d){
@@ -260,18 +313,20 @@ function micUI(){
   const b=$('mic'),me=$('me');
   b.textContent=mic.on?'マイクを止める':mic.state==='wait'?'準備中…':'マイクを使う';
   b.disabled=mic.state==='wait';b.setAttribute('aria-pressed',mic.on);me.className=mic.on?'':'hint';
-  if(!mic.on)me.textContent={off:'有線イヤホンをつけてから押すと、自分の声の高さが線で出ます。',wait:'マイクの許可を待っています。',denied:'マイクが許可されませんでした。ページを開き直すと、もう一度選べます。タイマーはこのまま使えます。',insecure:'このページではマイクを使えません（https のページでだけ使えます）。タイマーはこのまま使えます。',error:'マイクを使えませんでした。タイマーはこのまま使えます。'}[mic.state];
+  if(!mic.on)me.textContent={off:'有線イヤホンをつけてから押すと、自分の声の高さが線で出ます。',wait:'マイクを準備しています。許可を聞かれたら「許可」を選んでください。',tap:'音が止まっています。もう一度「マイクを使う」を押してください。',denied:'マイクが許可されませんでした。ページを開き直すと、もう一度選べます。タイマーはこのまま使えます。',insecure:'このページではマイクを使えません（https のページでだけ使えます）。タイマーはこのまま使えます。',error:'マイクを使えませんでした。タイマーはこのまま使えます。'}[mic.state];
 }
 
 /* 1回分の流れ: 聴く → タンタン → 声を出す → すぐ次のお手本 */
 const GAP=B*2,TAIL=.2,EDGE=4;
-function cycle(lead=0){
-  hush();const s=S[list[i].id];ct=-lead;mode=s.p?'guide':s.m;
+function cycle(wait=0){
+  hush();const s=S[list[i].id];ct=-wait;mode=s.p?'guide':s.m;
   if(mode==='guide'){D=s.p.reduce((a,x)=>a+x[2],0);len=D*2+GAP+TAIL}
   else len=mode==='breath'?14:mode==='edge'?GAP+EDGE+1.4:1e9;
-  const v=[0,.2,.42][+cfg.vol];cycAt=null;
-  if(run&&ac){const at=ac.currentTime+lead+.03;cycAt=at; // 声の線の位置合わせに使う
-    if(mode==='guide'){if(v){play(s.p,at,v);play(s.p,at+D+GAP,v*.5)}tan(at+D);tan(at+D+B)}
+  const v=[0,.575,1.15][+cfg.vol];cycAt=null;
+  if(run&&ac){const at=ac.currentTime+wait+.03;cycAt=at; // 声の線の位置合わせに使う
+    if(mode==='guide'){
+      level.cancelScheduledValues(ac.currentTime);level.setTargetAtTime(v,at-.02,.005);level.setTargetAtTime(v*.5,at+D+GAP-.15,.02); // 歌うときのガイド音は、お手本の半分
+      if(v){play(s.p,at,.42);play(s.p,at+D+GAP,.42)}tan(at+D);tan(at+D+B)}
     if(mode==='edge'){tan(at);tan(at+B)}}
   draw();
 }
@@ -369,6 +424,7 @@ function rows(){
 /* 進行 */
 async function wake(on){try{if(on&&!lock)lock=await navigator.wakeLock.request('screen');else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch{lock=null}}
 function go(){
+  if(ac&&(stale||ac.state!=='running'))revive();
   if(wantMic()&&mic.state==='off')micStart(); // 前回マイクを使っていたら、スタートと一緒に始める
   audio();if(done){done=false;enter(0)}
   run=begun=true;last=Date.now();wake(true);if(!el)chime(cur().k==='voice'?[72,79]:[72,67]);
@@ -386,10 +442,13 @@ function tick(){
   else if(ct>=len){step();cycle()}
   paint();
 }
-setInterval(tick,200);const loop=()=>{tick();if(!run&&mic.on)paint();requestAnimationFrame(loop)};requestAnimationFrame(loop); // 止まっているときも、いまの声は出す
+setInterval(()=>{tick();watch()},200);const loop=()=>{tick();if(!run&&mic.on)paint();requestAnimationFrame(loop)};requestAnimationFrame(loop); // 止まっているときも、いまの声は出す
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&mic.on&&mic.stream&&mic.stream.getAudioTracks().some(t=>t.readyState!=='live'||t.muted)){micStop();micStart()} // 画面を離れて止まったマイクをつなぎ直す
-  if(!document.hidden&&run){lock=null;wake(true);audio();if(mode==='guide')cycle(1.5)}});
+  if(document.hidden){stale=true;return} // 次にスタートや再開が押されたら、音の仕組みを作り直す
+  const a=ac;
+  if(mic.stream&&mic.stream.getAudioTracks().some(t=>t.readyState!=='live'||t.muted)){micStop();micStart()} // 画面を離れて止まったマイクをつなぎ直す
+  else if(a&&a.state==='running')a.suspend().then(()=>a.resume()).catch(()=>{}); // 「動いている」のに無音、という状態から戻す
+  if(run){lock=null;wake(true);audio();if(mode==='guide')cycle(1.5)}});
 function jump(n){done=false;enter(n,run?5:1);if(run)chime(cur().k==='voice'?[72,79]:[72,67])}
 function restart(){run=begun=done=false;wake(false);enter(0,1)}
 function shift(n){root=Math.min(84,Math.max(36,root+n));lo=Math.min(lo,root);hi=Math.max(hi,root);cycle(run?1:0)}
@@ -401,7 +460,9 @@ $('reset').onclick=restart;
 $('down').onclick=()=>shift(-1);$('up').onclick=()=>shift(1);
 $('turn').onclick=()=>{hi=Math.max(lo,root-1);root=hi;dir=-1;cycle(run?1.5:0)};
 $('list').onclick=e=>{const b=e.target.closest('button');if(b){jump(+b.dataset.n);if(!run)go();$('stage').scrollIntoView({block:'start'})}};
-$('mic').onclick=()=>{if(mic.on){micStop();keepMic(false);micUI();draw()}else micStart()};
+$('mic').onclick=()=>{if(mic.on){micStop();keepMic(false);micUI();draw()}else if(mic.state==='tap')revive();else micStart()};
+$('revive').onclick=revive;
+$('ring').onclick=()=>{revive();if(!run&&ac){level.value=cfg.vol==='1'?.575:1.15;[60,64,67,72].forEach((m,x)=>tone(hz(m),ac.currentTime+.1+x*B,B,.42,false,lead))}}; // 音が出ないときの直し方も兼ねる
 $('hurt').onclick=()=>{if(run)pause();$('stop').showModal()};
 $('quit').onclick=()=>{$('stop').close();restart()};$('back').onclick=()=>$('stop').close();
 addEventListener('keydown',e=>{if($('stop').open||/INPUT|BUTTON/.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('prev').click()});
