@@ -52,6 +52,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 /* 自分の声の線: 白い線に濃い縁取り。どの背景色でも見えるように */
 #lane .vo{stroke:#fff;stroke-width:4}#lane .vo2{stroke:rgb(20 6 5/.9);stroke-width:8}#lane #vd{fill:#fff;stroke:rgb(20 6 5/.9);stroke-width:3}
 #revive{background:var(--mark);color:#2a0b0a;min-height:56px}#ring{margin-top:10px}
+#fb{font-size:14px;min-height:21px}#five{background:var(--btn);color:var(--btnink)}
+#sum{display:grid;gap:8px}.gw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:baseline;border-radius:14px;padding:11px 12px;background:var(--btn);color:var(--btnink)}
+.gw b{font-size:14px;padding:0 8px;border-radius:8px;background:var(--mark);color:#2a0b0a}.gw strong{font-weight:800;font-size:17px;line-height:1.4}.gw span{grid-column:2;font-size:14px;line-height:1.5}
 #microw{display:flex;align-items:center;gap:10px;min-height:44px}
 #mic{flex:none;min-height:44px;font-size:14px}#mic[aria-pressed=true]{background:var(--btn);color:var(--btnink)}
 #me{font-size:16px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums}#me.hint{font-size:13px;font-weight:500}
@@ -70,12 +73,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
   <p id="how">肩を上げてストンと落とす。首は左右にゆっくり倒す。</p>
   <p id="aim"><b>意識</b><span id="aimT">首と肩の重さが抜けていく感じ。</span></p>
   <p id="mind"><b>注意</b><span id="mindT">反動をつけない。呼吸を止めない。</span></p>
+  <div id="sum" hidden></div>
   <div>
     <div class="read"><span id="phase"></span><span id="beats" hidden><i></i><i></i></span><span id="key"></span></div>
     <div id="lane"><svg aria-hidden="true"></svg></div>
   </div>
   <div id="microw"><button id="mic" aria-pressed="false">マイクを使う</button><span id="me"></span></div>
   <button id="revive" hidden>音が止まっています。押すと戻ります</button>
+  <p id="fb" aria-live="polite" hidden></p>
+  <button id="five" hidden>同じフレーズを5回測る</button>
   <div id="keys" hidden><button id="down">半音<br>下げる</button><button id="turn">苦しい<br>ここで折り返す</button><button id="up">半音<br>上げる</button></div>
   <div class="go"><button id="prev">前へ</button><button id="play">スタート</button><button id="next">次へ</button></div>
   <div id="track" aria-hidden="true"></div>
@@ -93,13 +99,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr)}
 #list .voice em{background:var(--voice)}#list small{grid-column:1/-1;font-size:14px;line-height:1.5;color:var(--sub)}
 #list .now{background:var(--rest)}#list .now.voice{background:var(--voice)}#list .now small{color:inherit}#list .now em{background:var(--btn);color:var(--btnink)}
 #list .past b{opacity:.5}
+#repB{display:grid;gap:10px}#repB dl{margin:6px 0 0}#repB dt{font-weight:800;font-size:15px;border-top:1px solid var(--line);padding-top:10px}#repB dd{margin:2px 0 12px;font-size:15px;line-height:1.6}#repB dd div+div{margin-top:2px}
 #week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#week div{display:grid;place-content:center;justify-items:center;border-radius:12px;min-height:72px;font-size:13px;line-height:1.35;background:var(--line)}#week b{font-size:17px}#week .a{background:var(--voice)}#week .b{background:var(--rest)}
 </style>
 <section id="side">
+  <div id="rep"><h2>今日の分析</h2><div id="repB"></div></div>
   <div class="set">
     <h2>自分に合わせる</h2>
     <fieldset><legend>いちばんの悩み</legend><div id="f-care" class="seg"></div><p id="careNote" class="note"></p></fieldset>
     <fieldset><legend>声の高さ</legend><div id="f-voice" class="seg"></div></fieldset>
+    <fieldset><legend>歌い出しの助け</legend><div id="f-cue" class="seg"></div><p class="note">「あり」にすると、「タンタン」の間に、歌い出す音を小さく鳴らします。</p></fieldset>
+    <fieldset><legend>サイレンの形</legend><div id="f-dn" class="seg"></div><p class="note">「下りだけ」は、裏声から地声へ戻る所だけを練習します。</p></fieldset>
     <fieldset><legend>ガイド音</legend><div id="f-vol" class="seg"></div><p class="note">「なし」でも、声を出す前の「タンタン」と、練習が切り替わる合図は鳴ります。iPhoneで鳴らないときは、マナーモードを解除してください。</p><button id="ring">試しに鳴らす</button><p class="note">音が出なくなったときも、これを押すと音の仕組みを作り直します。マイクを使っている間は、iPhoneの仕組みで音が小さくなります。音が鳴っている間に、本体の音量ボタンで上げてください。</p></fieldset>
   </div>
   <div><h2>メニュー</h2><ol id="list"></ol><p class="note">押すと、その練習から始められます。</p></div>
@@ -113,6 +123,7 @@ dialog h2{font-size:24px;line-height:1.3;margin-bottom:8px}dialog div{display:gr
 </style>
 <dialog id="stop"><h2>今日はここで終わりにしましょう</h2><p>声を出さず、水を飲んで喉を休めてください。声がれが2〜3週間続くときは、耳鼻咽喉科で診てもらいましょう。</p><div><button id="quit">練習を終える</button><button id="back">間違えて押した</button></div></dialog>
 
+<script src="analyze.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),svg=document.querySelector('#lane svg');
@@ -136,7 +147,10 @@ const MIN={none:[2,3,5,5,7,10,5,2,8,8,5],tight:[2,3,7.5,7.5,12,10,5,2,6,0,5],fli
 const CARE={none:'基本の配分です。',tight:'リップロール、ストロー、ハミングを長くして、曲はお休みします。',flip:'地声と裏声をつなぐサイレンを長くします。',weak:'高音の土台になる裏声を長くします。',mine:'自分の苦手に合わせた配分です。裏声とサイレンを長くし、「長く吐く」も増やします。'};
 const OPT={len:[['60','60分'],['30','30分'],['12','軽め12分']],care:[['none','なし'],['tight','苦しい'],['flip','裏返る'],['weak','弱い'],['mine','自分用']],voice:[['low','低め（男性に多い）'],['high','高め（女性に多い）']],vol:[['0','なし'],['1','小'],['2','大']]};
 const NOTE=['ド','ド♯','レ','ミ♭','ミ','ファ','ファ♯','ソ','ラ♭','ラ','シ♭','シ'],EN=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
-const cfg={len:'60',care:'none',voice:'low',vol:'2'};
+OPT.cue=[['0','なし'],['1','あり']];OPT.dn=[['0','上がって下りる'],['1','下りだけ']];
+const cfg={len:'60',care:'none',voice:'low',vol:'2',cue:'0',dn:'0'};
+const WAVE=[[0,12,B*5],[12,0,B*5]],UUU=S.siren.h;
+function shape(){const d=cfg.dn==='1';S.siren.p=d?[[12,0,B*5]]:WAVE;S.siren.h=d?'小さな声で「ウー」と、裏声から始めて地声までなめらかに下りる。':UUU}
 const take=o=>{for(const k in OPT)if(o&&OPT[k].some(x=>x[0]===o[k]))cfg[k]=o[k]};
 try{take(JSON.parse(localStorage.getItem('voice-cfg')))}catch{}
 
@@ -158,18 +172,16 @@ function audio(){
   if(ac.state!=='running')ac.resume().catch(()=>{}); // iPhoneでは返事が来ないことがあるので、終わるのを待たない
 }
 function room(){
-  const n=Math.floor(ac.sampleRate*1.3),b=ac.createBuffer(2,n,ac.sampleRate);
-  for(let c=0;c<2;c++){const x=b.getChannelData(c);let y=0;for(let k=0;k<n;k++){y+=.22*(Math.random()*2-1-y);x[k]=y*(1-k/n)**3.2}}
   master=ac.createWaveShaper();master.curve=Float32Array.from({length:4097},(_,k)=>{const x=k/2048-1,a=Math.abs(x);return a<.8?x:Math.sign(x)*(.8+.18*Math.tanh((a-.8)/.18))}); // 音が重なったときの音割れを防ぐ
   master.connect(ac.destination);
-  // 高い雑味を落とし、短い残響を薄く足す。iPhoneはマイクを使うと音を小さくするので、音の減りをならして大きく聞かせる
-  const strip=(up,lv)=>{
-    const i=ac.createBiquadFilter(),r=ac.createConvolver(),w=ac.createGain(),g=ac.createGain(),c=ac.createDynamicsCompressor(),o=ac.createGain();
-    i.type='lowpass';i.frequency.value=2600;i.Q.value=.5;r.buffer=b;w.gain.value=.2;g.gain.value=up;o.gain.value=lv;
-    c.threshold.value=-14;c.knee.value=6;c.ratio.value=20;c.attack.value=.004;c.release.value=.25;
-    i.connect(g);i.connect(r);r.connect(w);w.connect(g);g.connect(c);c.connect(o);o.connect(master);return[i,o.gain];
-  };
-  [lead,level]=strip(UP,1.15);[out]=strip(UP,1.2);
+  // 高い雑味だけを落とす。響き（エコー）は付けない
+  const soft=()=>{const i=ac.createBiquadFilter();i.type='lowpass';i.frequency.value=2600;i.Q.value=.5;return i};
+  // お手本とガイド音: iPhoneはマイクを使うと音を小さくするので、音の減りをならして大きく聞かせる
+  lead=soft();const g=ac.createGain(),c=ac.createDynamicsCompressor(),o=ac.createGain();level=o.gain;
+  g.gain.value=UP;o.gain.value=1.15;c.threshold.value=-14;c.knee.value=6;c.ratio.value=20;c.attack.value=.004;c.release.value=.25;
+  lead.connect(g);g.connect(c);c.connect(o);o.connect(master);
+  // タンタンと合図: ならすと余韻がのびるので、大きくするだけにする
+  out=soft();const k=ac.createGain();k.gain.value=1.9;out.connect(k);k.connect(master);
 }
 const UP=5;
 const hz=m=>440*2**((m-69)/12);
@@ -179,7 +191,7 @@ function tone(f,at,d,v,hold=false,to=bus){
   const P=hold?[[1,1-.35*low],[2,.14+.28*low],[3,.03+.08*low]]:[[1,1-.35*low],[2,.26+.24*low],[3,.06+.08*low],[4,.02]];
   const sum=P.reduce((a,p)=>a+p[1],0),up=hold?.12:.014;
   g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(1,at+up);
-  g.gain.setValueAtTime(1,end-(hold?.16:0));g.gain.setTargetAtTime(0,end-(hold?.16:0),hold?.055:.1);g.connect(to);
+  g.gain.setValueAtTime(1,end-(hold?.16:0));g.gain.setTargetAtTime(0,end-(hold?.16:0),hold?.04:.045);g.connect(to); // 余韻は短く切る
   for(const[n,w]of P){
     const o=ac.createOscillator(),p=ac.createGain(),a=w/sum*v;
     if(one)o.frequency.setValueAtTime(f*n,at);else o.frequency.setValueCurveAtTime(f.map(x=>x*n),at,d);
@@ -276,7 +288,7 @@ async function wire(id){ // 入力を、高さを測る部品につなぐ
   mic.sink=a.createGain();mic.sink.gain.value=0; // 測るだけで、自分の声はイヤホンに返さない
   mic.src.connect(mic.node);mic.node.connect(mic.sink);mic.sink.connect(a.destination);
   mic.node.port.onmessage=e=>hear(e.data);
-  mic.lat=TEST?0:(a.outputLatency||0)+(a.baseLatency||0)+.015; // 音の遅れの仮の値。歌い出しを採点する前に実機で測り直す
+  mic.lat=TEST?0:(a.outputLatency||0)+(a.baseLatency||0)+.015; // 音の遅れの目安。分析では、声の位置をお手本に合わせ直してから測る。出だしの早い・遅いは、遅れを実測するまで採点しない
   V=[];hist=[];noise=.003;mic.on=true;mic.state='on';keepMic(true);
 }
 function unwire(){
@@ -302,6 +314,7 @@ function hear(d){
     hist.push({t:d.t,m:raw});
   }
   V.push({t:d.t,m,r});if(V.length>3000)V.splice(0,1000);
+  if(five&&five.st==='sing'&&d.t>=five.from+mic.lat-.2)five.buf.push({t:d.t,m,r});
 }
 function live(){ // 直近0.15秒の声の高さ（中央値）。声が出ていなければ null
   if(!ac||!V.length)return null;const t=V[V.length-1].t,a=[];
@@ -317,7 +330,7 @@ function micUI(){
 }
 
 /* 1回分の流れ: 聴く → タンタン → 声を出す → すぐ次のお手本 */
-const GAP=B*2,TAIL=.2,EDGE=4;
+const GAP=B*2,TAIL=.5,EDGE=4; // TAIL: 歌い終わってから、次のお手本までの間
 function cycle(wait=0){
   hush();const s=S[list[i].id];ct=-wait;mode=s.p?'guide':s.m;
   if(mode==='guide'){D=s.p.reduce((a,x)=>a+x[2],0);len=D*2+GAP+TAIL}
@@ -326,11 +339,61 @@ function cycle(wait=0){
   if(run&&ac){const at=ac.currentTime+wait+.03;cycAt=at; // 声の線の位置合わせに使う
     if(mode==='guide'){
       level.cancelScheduledValues(ac.currentTime);level.setTargetAtTime(v,at-.02,.005);level.setTargetAtTime(v*.5,at+D+GAP-.15,.02); // 歌うときのガイド音は、お手本の半分
-      if(v){play(s.p,at,.42);play(s.p,at+D+GAP,.42)}tan(at+D);tan(at+D+B)}
+      if(v){play(s.p,at,.42);play(s.p,at+D+GAP,.42)}tan(at+D);tan(at+D+B);
+      if(cfg.cue==='1')tone(hz(root+s.p[0][0]),at+D+.04,GAP-.14,.07,true,clk)} // 歌い出しの助け
     if(mode==='edge'){tan(at);tan(at+B)}}
   draw();
 }
+/* 分析: 1回歌い終わるごとに測る。計算は analyze.js */
+let rec={reps:[],five:null},five=null,fbT='';
+const sg=x=>(Math.abs(x)<.05?'±':x<0?'−':'+')+Math.abs(x).toFixed(1)+'半音';
+function score(){
+  if(!mic.on||mode!=='guide'||cycAt===null||ct<D*2+GAP||typeof Analyze==='undefined')return;
+  const id=list[i].id,c0=cycAt+mic.lat,x=Analyze.rep(V,{p:cur().p,root,c0,s0:c0+D+GAP,id}),t=[];
+  if(x.skip){fbT={quiet:'声が小さいか、聞こえませんでした。この回は数えていません。',leak:'お手本の間にも、同じ音がマイクに入っています。イヤホンをつけて、お手本は声を出さずに聴いてください。'}[x.skip]||'';return}
+  rec.reps.push({id,...x});
+  if(x.on!==null)t.push(`歌い出し：${x.on<=-.5?'低め':x.on>=.5?'高め':'ほぼ合っている'}（${sg(x.on)}）`);
+  if(x.down)t.push('下り：'+(x.down.smooth?'なめらか':[x.down.jump&&`${nm(x.down.jump.at)}で${x.down.jump.size.toFixed(1)}半音飛んだ`,x.down.gap&&`${x.down.gap.sec.toFixed(2)}秒途切れた`].filter(Boolean).join('、')));
+  fbT=t.join('　');report();
+}
+function report(){
+  if(typeof Analyze==='undefined'){$('rep').hidden=true;return} // 分析のファイルが読めなくても、タイマーとしては動かす
+  const r=Analyze.summary(rec,nm,id=>S[id].n,{cue:cfg.cue==='1',dn:cfg.dn==='1'}),esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const card=(h,x,w)=>x?`<div class="gw"><b>${h}</b><strong>${esc(x[w])}</strong><span>${esc(x.num)}。${w==='weak'?'<br>'+esc(x.next):''}</span></div>`:'';
+  const top=card(r.fair?'比べると良い所':'得意',r.good,'good')+card(r.mild?'次の課題':'苦手',r.weak,'weak');
+  $('sum').innerHTML=top;$('sum').hidden=!done||!top;
+  $('repB').innerHTML=(r.rows.length?top+(top?'':'<p class="note">得意と苦手は、同じ練習を5回ほど歌うと出ます。</p>')+`<dl>${r.rows.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${[].concat(b).map(x=>`<div>${esc(x)}</div>`).join('')}</dd>`).join('')}</dl><p class="note">数字は目安です。スマホとの距離や、まわりの音でも変わります。喉の状態や声の良し悪しは判定していません。「半音」は、ピアノのとなり合う鍵盤の差です。</p>`:'<p class="note">マイクを使って練習すると、得意なことと苦手なことが、ここに出ます。</p>')+'<p class="note">この結果は、ページを閉じると消えます。</p>';
+}
+
+/* 同じフレーズを5回: 歌う → 同じ長さ休む、をくり返し、1回目と比べる */
+const TAKES=5;
+function cue5(){
+  if(!bus)hush();const a=ac.currentTime+1.2;
+  Object.assign(five,{st:'sing',a:ac,buf:[],from:a+GAP,hot:false});tan(a);tan(a+B);
+}
+function go5(){five={takes:[],label:'まもなく'};fbT='1フレーズを歌って、止まってください。自動で次へ進みます。苦しければ、いつでもやめられます。';if(run){hush();cue5()}else go();paint()}
+function end5(){
+  const T=five.takes;five=null;hush();
+  if(T.length>1){rec.five=Analyze.takes(T);report();fbT='測り終わりました。結果は「今日の分析」に出ています。'}else fbT='2回以上歌うと、変化を比べられます。';
+  paint();
+}
+function tick5(){
+  if(!five||!run||!ac||ac.state!=='running')return;
+  if(!mic.on){if(mic.state!=='wait'&&mic.state!=='tap')end5();return}
+  if(five.a!==ac)return cue5();
+  const t=ac.currentTime,n=five.takes.length+1,b=five.buf;
+  if(five.st==='rest'){const w=five.till-t;five.label=`休む（あと${Math.max(1,Math.ceil(w))}秒）`;if(w<=0)cue5();return}
+  if(t<five.from){five.label=`${n}回目 せーの`;return}
+  const k=Analyze.start(b);five.hot=k>=0;five.label=`${n}回目 ${k<0?'歌ってください':'聴いています'}`;
+  if(k<0){if(t-five.from>10)cue5();return}
+  let e=b.length-1;while(e>k&&b[e].m!==b[e].m)e--;
+  if(b[b.length-1].t-b[e].t<1.2&&t-five.from<25)return;
+  const s=b[e].t-b[k].t;if(s<1)return cue5();
+  five.takes.push(b.slice(k,e+1));if(five.takes.length>=TAKES)return end5();
+  five.st='rest';five.hot=false;five.till=t+Math.max(6,s);
+}
 function enter(n,lead=5){
+  if(five)end5();else fbT='';
   i=n;el=0;const s=cur();
   if(s.p){[lo,hi]=s.r[cfg.voice];dir=s.d?-1:1;root=s.d?hi:lo}
   cycle(lead);rows();
@@ -367,6 +430,7 @@ function draw(){
 function now(){ // いまの合図, 線の位置, 塗る割合
   const q=list[i].s,f=Math.min(1,el/q),s=cur();
   if(done)return['おしまい',1,1];
+  if(five&&mode==='song')return[run?five.label:'一時停止中',f,f];
   if(mode==='free'||mode==='song')return[s.l,f,f];
   if(ct<0)return[begun?(run?'まもなく始まります':'一時停止中'):'',0,0];
   if(mode==='breath')return ct<4?['吸う',ct/12,ct/12]:ct<12?['「スー」と吐く',ct/12,ct/12]:['ひと休み',1,1];
@@ -375,7 +439,7 @@ function now(){ // いまの合図, 線の位置, 塗る割合
   if(ct<D+GAP)return['せーの',0,0];
   const t=Math.min(1,(ct-D-GAP)/D);return['声を出す',t,t];
 }
-const beat=()=>{const t=done?-1:mode==='guide'?ct-D:mode==='edge'?ct:-1;return t>=0&&t<GAP?Math.floor(t/B)+1:0}; // タンタンの何拍目か
+const beat=()=>{const t=done?-1:five?(ac&&five.st==='sing'&&run?ac.currentTime-five.from+GAP:-1):mode==='guide'?ct-D:mode==='edge'?ct:-1;return t>=0&&t<GAP?Math.floor(t/B)+1:0}; // タンタンの何拍目か
 const put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
 function paint(){
   const[l,x,f]=now(),q=list[i].s,w=X1-X0,px=X0+x*w;
@@ -383,6 +447,9 @@ function paint(){
   put($('phase'),l);put($('clock'),done?'0:00':fmt(q-el));
   $('cr')?.setAttribute('width',f>=1?9999:f?X0+f*w:0);
   const ph=$('ph');if(ph){ph.setAttribute('x1',px);ph.setAttribute('x2',px)}
+  $('five').hidden=!(mode==='song'&&(mic.on||five)&&!done)||typeof Analyze==='undefined';put($('five'),five?'ここでやめる':`同じフレーズを${TAKES}回測る`);
+  const fb=mode==='song'&&!five&&!fbT&&!done?(mic.on?'曲の同じ所を5回歌って、1回目との違いを測れます。':'マイクを使うと、同じフレーズを5回歌ったときの変化を測れます。'):fbT;
+  $('fb').hidden=done||!fb&&!(mic.on&&mode==='guide');put($('fb'),fb);
   voice(px);if(mic.on){const L=live();put($('me'),L===null?'いまの声 ―':'いまの声 '+nm(L))}
   put($('key'),mode==='guide'&&!done?`始まりの音 ${NOTE[root%12]}（${EN[root%12]}${Math.floor(root/12)-1}）`:'');
   put($('left'),'残り '+fmt(list.slice(i).reduce((a,v)=>a+v.s,0)-Math.min(el,q)));
@@ -409,7 +476,7 @@ function rows(){
   const s=cur();$('stage').className=s.k==='voice'&&!done?'voice':'';
   put($('name'),done?'おつかれさまでした':s.n);
   put($('how'),done?'水を飲んで、しばらく大きな声は控えましょう。明日の朝の声の調子で、次の長さを決めます。':s.h);put($('aimT'),s.a);put($('mindT'),s.c);$('aim').hidden=$('mind').hidden=$('clock').hidden=done;
-  $('keys').hidden=!s.p||done;$('turn').disabled=!!s.d;
+  $('sum').hidden=!done||!$('sum').innerHTML;$('keys').hidden=!s.p||done;$('turn').disabled=!!s.d;
   $('f-len').hidden=begun;$('left').hidden=$('reset').hidden=!begun;
   $('prev').disabled=!i&&!done;$('next').disabled=done;
   if($('track').children.length!==list.length||$('track').dataset.k!==cfg.len+cfg.care){
@@ -426,31 +493,32 @@ async function wake(on){try{if(on&&!lock)lock=await navigator.wakeLock.request('
 function go(){
   if(ac&&(stale||ac.state!=='running'))revive();
   if(wantMic()&&mic.state==='off')micStart(); // 前回マイクを使っていたら、スタートと一緒に始める
-  audio();if(done){done=false;enter(0)}
+  audio();if(done||!begun){rec={reps:[],five:null};report()}if(done){done=false;enter(0)}
   run=begun=true;last=Date.now();wake(true);if(!el)chime(cur().k==='voice'?[72,79]:[72,67]);
   cycle(el?3:5);rows();
 }
-function pause(){run=false;wake(false);const c=ct;cycle(1);if(c<0&&!el)ct=-1;rows()}
-function finish(){run=false;done=true;el=list[i].s;hush();wake(false);chime([72,76,79,84]);mode='free';draw();rows()}
+function pause(){run=false;wake(false);if(five)five.a=null;const c=ct;cycle(1);if(c<0&&!el)ct=-1;rows()}
+function finish(){run=false;done=true;el=list[i].s;hush();wake(false);chime([72,76,79,84]);mode='free';draw();rows();report()}
 function over(){ // 歌っている途中では切らない。残りが半回分より短ければ、間を空けずに次へ
+  if(five&&five.hot)return false; // 5回の測定でも、歌っている途中では切らない
   const q=list[i].s;return len===1e9?el>=q:el>=q+len||ct>=len&&q-el<len/2;
 }
 function tick(){
   if(!run)return;const t=Date.now(),dt=(t-last)/1000;last=t;el+=dt;ct+=dt;let moved=false;
-  while(over()){const o=el-list[i].s;if(i===list.length-1)return finish();enter(i+1);if(dt>20&&o>0)el=o;moved=true}
+  while(over()){score();const o=el-list[i].s;if(i===list.length-1)return finish();enter(i+1);if(dt>20&&o>0)el=o;moved=true}
   if(moved)chime(cur().k==='voice'?[72,79]:[72,67]);
-  else if(ct>=len){step();cycle()}
+  else if(ct>=len){score();step();cycle()}
   paint();
 }
-setInterval(()=>{tick();watch()},200);const loop=()=>{tick();if(!run&&mic.on)paint();requestAnimationFrame(loop)};requestAnimationFrame(loop); // 止まっているときも、いまの声は出す
+setInterval(()=>{tick();tick5();watch()},200);const loop=()=>{tick();if(!run&&mic.on)paint();requestAnimationFrame(loop)};requestAnimationFrame(loop); // 止まっているときも、いまの声は出す
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){stale=true;return} // 次にスタートや再開が押されたら、音の仕組みを作り直す
+  if(document.hidden){stale=true;if(five)five.a=null;return} // 次にスタートや再開が押されたら、音の仕組みを作り直す
   const a=ac;
   if(mic.stream&&mic.stream.getAudioTracks().some(t=>t.readyState!=='live'||t.muted)){micStop();micStart()} // 画面を離れて止まったマイクをつなぎ直す
   else if(a&&a.state==='running')a.suspend().then(()=>a.resume()).catch(()=>{}); // 「動いている」のに無音、という状態から戻す
   if(run){lock=null;wake(true);audio();if(mode==='guide')cycle(1.5)}});
 function jump(n){done=false;enter(n,run?5:1);if(run)chime(cur().k==='voice'?[72,79]:[72,67])}
-function restart(){run=begun=done=false;wake(false);enter(0,1)}
+function restart(){run=begun=done=false;wake(false);fbT='';enter(0,1);report()}
 function shift(n){root=Math.min(84,Math.max(36,root+n));lo=Math.min(lo,root);hi=Math.max(hi,root);cycle(run?1:0)}
 
 $('play').onclick=()=>run?pause():go();
@@ -461,7 +529,7 @@ $('down').onclick=()=>shift(-1);$('up').onclick=()=>shift(1);
 $('turn').onclick=()=>{hi=Math.max(lo,root-1);root=hi;dir=-1;cycle(run?1.5:0)};
 $('list').onclick=e=>{const b=e.target.closest('button');if(b){jump(+b.dataset.n);if(!run)go();$('stage').scrollIntoView({block:'start'})}};
 $('mic').onclick=()=>{if(mic.on){micStop();keepMic(false);micUI();draw()}else if(mic.state==='tap')revive();else micStart()};
-$('revive').onclick=revive;
+$('revive').onclick=revive;$('five').onclick=()=>five?end5():go5();
 $('ring').onclick=()=>{revive();if(!run&&ac){level.value=cfg.vol==='1'?.575:1.15;[60,64,67,72].forEach((m,x)=>tone(hz(m),ac.currentTime+.1+x*B,B,.42,false,lead))}}; // 音が出ないときの直し方も兼ねる
 $('hurt').onclick=()=>{if(run)pause();$('stop').showModal()};
 $('quit').onclick=()=>{$('stop').close();restart()};$('back').onclick=()=>$('stop').close();
@@ -471,15 +539,16 @@ for(const k in OPT){
   $('f-'+k).innerHTML=OPT[k].map(([v,t])=>`<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}">${t}</label>`).join('');
   $('f-'+k).onchange=e=>{
     cfg[k]=e.target.value;try{localStorage.setItem('voice-cfg',JSON.stringify(cfg))}catch{}
-    if(k==='vol')return cycle(run?1:ct<0?1:0);
-    if(k==='voice'){const t=el;enter(i,run?2:1);el=t;return paint()}
+    if(k==='dn'){shape();if(list[i].id!=='siren')return}
+    if(k==='vol'||k==='cue')return five||cycle(run?1:ct<0?1:0);
+    if(k==='voice'||k==='dn'){const t=el;enter(i,run?2:1);el=t;return paint()}
     const id=list[i].id,t=el;build();const n=list.findIndex(x=>x.id===id);
     if(!begun||done){done=false;begun=run;enter(0,1)}else if(n<0)enter(Math.min(i,list.length-1));else{enter(n,run?2:1);el=Math.min(t,list[n].s-1);paint()}
   };
 }
 $('week').innerHTML=[['月','60','a'],['火','12','b'],['水','60','a'],['木','12','b'],['金','60','a'],['土','12','b'],['日','休み','']].map(([d,m,c])=>`<div class="${c}">${d}<b>${m}</b>${c?'分':''}</div>`).join('');
 
-function boot(){for(const k in OPT)$(k+'-'+cfg[k]).checked=true;build();enter(0,1);micUI()}
+function boot(){for(const k in OPT)$(k+'-'+cfg[k]).checked=true;shape();build();enter(0,1);micUI();report()}
 boot();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let W0=0;const ro=new ResizeObserver(()=>{if(list.length&&svg.clientWidth!==W0){W0=svg.clientWidth;draw()}});ro.observe(svg);
