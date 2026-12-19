@@ -125,6 +125,30 @@ const Analyze = (() => {
     });
   }
 
+  // 高さごとに分けた音のずれ（半音4つぶんずつ）と、3回以上安定して出せた音
+  function zones(rec) {
+    const zone = new Map();
+    for (const n of rec.reps.flatMap(r => r.notes)) { const k = Math.floor(n.n / 4) * 4; zone.has(k) || zone.set(k, []); zone.get(k).push(n); }
+    return [...zone].filter(([, a]) => a.length >= 3).sort((a, b) => a[0] - b[0]).map(([k, a]) => ({ k, n: a.length, dev: mid(a.map(x => x.dev)), miss: mid(a.map(x => Math.abs(x.dev))) }));
+  }
+  function steady(rec) {
+    const cnt = new Map();
+    for (const r of rec.reps) for (const n of r.notes) if (n.ok) { const c = cnt.get(n.n) || { n: 0, ids: new Set() }; c.n++; c.ids.add(r.id); cnt.set(n.n, c); }
+    return [...cnt].filter(([, c]) => c.n >= 3).sort((a, b) => a[0] - b[0]).map(([n, c]) => ({ n, ids: [...c.ids] }));
+  }
+  // 前回と比べるための数字。回数が少なすぎるものは出さない
+  function metrics(rec, nm) {
+    const M = [], add = (k, name, text) => M.push({ k, name, text }), on = rec.reps.filter(r => r.on !== null), L = on.filter(r => r.on <= -.5), got = L.filter(r => r.reach !== null), dn = rec.reps.map(r => r.down).filter(Boolean);
+    if (on.length >= 3) add('on', '歌い出しが低い音から入った割合', Math.round(L.length / on.length * 100) + '%');
+    if (got.length >= 3) add('reach', '低く入ったとき、目標に届くまで', mid(got.map(r => r.reach)).toFixed(2) + '秒');
+    if (dn.length >= 2) add('down', 'サイレンの下りがなめらかだった割合', Math.round(dn.filter(d => d.smooth).length / dn.length * 100) + '%');
+    const T = rec.five, z = T && T[T.length - 1];
+    if (z && z.fit <= 2) { add('high' + T.length, `${T.length}回くり返したときの高い所の変化`, semi(z.high)); add('db' + T.length, `${T.length}回くり返したときの音量の変化`, semi(z.db).replace('半音', 'dB')); }
+    for (const q of zones(rec)) if (q.n >= 5) add('z' + q.k, `${nm(q.k)}〜${nm(q.k + 3)}の音程のずれ`, size(q.miss));
+    const st = steady(rec); if (st.length) add('range', '安定して出た音域', `${nm(st[0].n)}〜${nm(st[st.length - 1].n)}`);
+    return M;
+  }
+
   // まとめ。nm は高さを「ラ（A4）」のような名前にする関数、title は練習の名前、set は使っている設定
   const semi = x => (Math.abs(x) < .05 ? '±' : x < 0 ? '−' : '+') + Math.abs(x).toFixed(1) + '半音';
   const size = x => Math.abs(x).toFixed(1) + '半音';
@@ -150,19 +174,14 @@ const Analyze = (() => {
         : `1回目と${T.length}回目を比べると、音程は${word(z.pitch, size(z.pitch) + '高く', size(z.pitch) + '低く', .15)}、高い所は${word(z.high, size(z.high) + '高く', size(z.high) + '低く', .15)}、音量は${word(z.db, z.db.toFixed(1) + 'dB大きく', (-z.db).toFixed(1) + 'dB小さく', 1)}なっています。`.replace(/ほぼ同じなって/g, 'ほぼ同じになって')]);
       if (!off) ideas.push({ bad: Math.max(Math.abs(z.pitch), Math.abs(z.high), Math.abs(z.db) / 6), good: 'くり返しても変わりにくいこと', weak: 'くり返したときの変化', num: `${T.length}回目は1回目より、高い所が${semi(z.high)}、音量が${z.db < 0 ? '−' : '+'}${Math.abs(z.db).toFixed(1)}dBでした`, next: 'フレーズの間の休みを長めにして、楽に歌える回数から始めましょう。' });
     }
-    const N = rec.reps.flatMap(r => r.notes.map(n => ({ ...n, id: r.id }))), zone = new Map();
-    for (const n of N) { const k = Math.floor(n.n / 4) * 4; zone.has(k) || zone.set(k, []); zone.get(k).push(n); }
-    const Z = [...zone].filter(([, a]) => a.length >= 3).sort((a, b) => a[0] - b[0]).map(([k, a]) => ({ k, n: a.length, dev: mid(a.map(x => x.dev)), miss: mid(a.map(x => Math.abs(x.dev))) }));
-    const zn = z => `${nm(z.k)}〜${nm(z.k + 3)}`;
+    const Z = zones(rec), zn = z => `${nm(z.k)}〜${nm(z.k + 3)}`;
     if (Z.length) rows.push(['高さごとの音程', Z.map(z => `${zn(z)}：${Math.abs(z.dev) < .2 ? 'ほぼ合っている' : z.dev > 0 ? '上ずりぎみ' : '下がりぎみ'}（${semi(z.dev)}、${z.n}音）`)]);
     for (const z of Z) if (z.n >= 5) ideas.push({ bad: z.miss / .8, good: `${zn(z)}の音程`, weak: `${zn(z)}の音程`, num: `${z.n}音のずれは、ふだん${size(z.miss)}でした`, next: z.dev < 0 ? 'お手本をよく聴いてから、同じ高さに乗せるつもりで出してみましょう。' : '息を強めず、小さめの声で合わせてみましょう。', zone: true });
-    const cnt = new Map();
-    for (const n of N) if (n.ok) { const c = cnt.get(n.n) || { n: 0, ids: new Set() }; c.n++; c.ids.add(n.id); cnt.set(n.n, c); }
-    const st = [...cnt].filter(([, c]) => c.n >= 3).map(x => x[0]).sort((a, b) => a - b);
-    if (st.length) { const h = cnt.get(st[st.length - 1]); rows.push(['安定して出た音域', `${nm(st[0])}から${nm(st[st.length - 1])}まで。3回以上、安定して出せた音だけを数えています。いちばん高い音は${[...h.ids].map(title).join('、')}で出ました。`]); }
+    const st = steady(rec);
+    if (st.length) { const h = st[st.length - 1]; rows.push(['安定して出た音域', `${nm(st[0].n)}から${nm(h.n)}まで。3回以上、安定して出せた音だけを数えています。いちばん高い音は${h.ids.map(title).join('、')}で出ました。`]); }
     ideas.sort((a, b) => a.bad - b.bad);
     const fair = ideas.length > 0 && ideas[0].bad >= .75, good = ideas.length > 1 || ideas.length && !fair ? ideas[0] : null, rest = ideas.filter(x => x !== good), w = rest[rest.length - 1];
     return { rows, good, fair, weak: w || null, mild: !!w && w.bad < .5 };
   }
-  return { start, rep, down, takes, summary, at, total };
+  return { start, rep, down, takes, summary, metrics, at, total, mid, pick };
 })();

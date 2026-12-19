@@ -14,6 +14,9 @@ class Pitch extends AudioWorkletProcessor {
     this.cnt = 0;
     this.hop = Math.max(128, Math.round(sr * 0.01 / 128) * 128);
     this.d = new Float32Array(this.tMax + 2);
+    this.raw = new Int16Array(2048);            // 録音用の音。ページに渡すだけで、残すかどうかはページが決める
+    this.rn = 0;
+    this.rt = 0;
   }
 
   process(inputs) {
@@ -23,6 +26,9 @@ class Pitch extends AudioWorkletProcessor {
     for (let k = 0; k < x.length; k++) {
       b[this.w] = b[this.w + N] = x[k];
       this.w = (this.w + 1) % N;
+      if (!this.rn) this.rt = currentTime + k / sampleRate;
+      this.raw[this.rn++] = Math.max(-32768, Math.min(32767, Math.round(x[k] * 32767)));
+      if (this.rn === this.raw.length) { this.port.postMessage({ p: this.raw.slice(), t: this.rt }); this.rn = 0; }
     }
     this.got = Math.min(N, this.got + x.length);
     this.cnt += x.length;

@@ -1,7 +1,7 @@
 // 電波がない所でも開けるように、ページの控えを端末に置く。
 // いつもは最新版を取りに行き、取れないときだけ控えを使う。
-const C = 'voice-v2';
-const FILES = ['./', './index.html', './pitch.js', './analyze.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const C = 'voice-v3';
+const FILES = ['./', './index.html', './pitch.js', './analyze.js', './record.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
